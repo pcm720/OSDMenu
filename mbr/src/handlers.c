@@ -105,28 +105,49 @@ int handleOSDArgs(int argc, char *argv[]) {
     argv = &argv[1];
   }
 
-  if (!strcmp(argv[1], "BootError") || !strcmp(argv[1], "BootClock") || !strcmp(argv[1], "BootBrowser") || !strcmp(argv[1], "BootCdPlayer") ||
-      !strcmp(argv[1], "BootOpening") || !strcmp(argv[1], "BootWarning") || !strcmp(argv[1], "BootIllegal") || !strcmp(argv[1], "Initialize") ||
-      !strncmp(argv[1], "Skip", 4)) {
+  int isExecOSD = 0;
+
+  if (!strncmp(argv[1], "Skip", 4) ||    //
+      !strcmp(argv[1], "BootError") ||   //
+      !strcmp(argv[1], "BootClock") ||   //
+      !strcmp(argv[1], "Initialize") ||  //
+      !strcmp(argv[1], "BootOpening") || //
+      !strcmp(argv[1], "BootWarning") || //
+      !strcmp(argv[1], "BootIllegal") || //
+      !strcmp(argv[1], "BootBrowser") || //
+      !strcmp(argv[1], "BootCdPlayer")) {
+    isExecOSD = 1;
+  } else if (!strcmp(argv[1], "BootLinux")) {
+    // Used by PSBBN to complete online system updates
+    // Force execOSD to boot BBN
+    settings.flags |= FLAG_PREFER_BBN;
+    isExecOSD = 1;
+  }
+
+  if (isExecOSD) {
     // Execute OSD
     argc--;
     argv = &argv[1];
     execOSD(argc, argv);
-  } else if ((!strcmp(argv[1], "BootPs1Cd")) || (!strcmp(argv[1], "BootPs2Cd")) || (!strcmp(argv[1], "BootPs2Dvd")))
+  } else if (!strcmp(argv[1], "BootPs1Cd") || //
+             !strcmp(argv[1], "BootPs2Cd") || //
+             !strcmp(argv[1], "BootPs2Dvd"))
+    // Execute game disc
     res = startGameDisc();
   else if (!strcmp(argv[1], "BootDvdVideo"))
+    // Execute DVD Player
     res = startDVDVideo();
+  else if (!strcmp(argv[1], "DnasPs1Emu") ||    //
+           !strcmp(argv[1], "DnasPs2Native") || //
+           !strcmp(argv[1], "DnasPs2Hdd"))
+    // Execute dnasload
+    handleDNAS(argc, argv);
   else if (!strcmp(argv[1], "BootHddApp")) {
     // Adjust argv to start from the partition path
     int nargc = argc - 2;
     char **nargv = &argv[2];
     res = handleHDDApplication(nargc, nargv);
-  } else if (!strcmp(argv[1], "DnasPs1Emu"))
-    handleDNAS(argc, argv);
-  else if (!strcmp(argv[1], "DnasPs2Native"))
-    handleDNAS(argc, argv);
-  else if (!strcmp(argv[1], "DnasPs2Hdd"))
-    handleDNAS(argc, argv);
+  }
 
   msg("Failed to execute %s: %d\nAdditional information:\n", argv[1], res);
   for (int i = 0; i < argc; i++)
