@@ -11,6 +11,7 @@
 */
 
 #include "egsm_api.h"
+#include "kram.h"
 #include "ps2logo.h"
 #include <elf.h>
 #include <iopcontrol.h>
@@ -20,6 +21,7 @@
 #include <loadfile.h>
 #include <ps2sdkapi.h>
 #include <sifrpc.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -36,8 +38,8 @@ DISABLE_PATCHED_FUNCTIONS();
 DISABLE_EXTRA_TIMERS_FUNCTIONS();
 PS2_DISABLE_AUTOSTART_PTHREAD();
 
-#define USER_MEM_START_ADDR 0x100000
-#define USER_MEM_END_ADDR 0x2000000
+// User memory wipe range (defined in linkfile)
+extern char USER_MEM_START_ADDR[];
 
 typedef enum { ShutdownType_None, ShutdownType_HDD, ShutdownType_All } ShutdownType;
 
@@ -238,9 +240,9 @@ int loadEmbeddedELF(int argc, char *argv[]) {
     return -ENOENT;
 
   // Clear the memory
-  if (elfMem >= USER_MEM_START_ADDR) {
-    memset((void *)USER_MEM_START_ADDR, 0, elfMem - USER_MEM_START_ADDR);
-    memset((void *)(elfMem + elfSize), 0, USER_MEM_END_ADDR - (elfMem + elfSize));
+  if (elfMem >= (uint32_t)USER_MEM_START_ADDR) {
+    memset(USER_MEM_START_ADDR, 0, elfMem - (uint32_t)USER_MEM_START_ADDR);
+    memset((void *)(elfMem + elfSize), 0, (uint32_t)GetMemorySize() - (elfMem + elfSize));
     FlushCache(0);
   }
 
@@ -256,7 +258,8 @@ int loadEmbeddedELF(int argc, char *argv[]) {
   if (eGSMFlags)
     enableGSM(eGSMFlags);
 
-  return ExecPS2((void *)entry, NULL, argc, argv);
+  KRAM_ExecPS2((void *)entry, NULL, argc, argv);
+  __builtin_trap();
 }
 
 // Loads and executes the ELF elfPath points to.
@@ -272,13 +275,13 @@ int loadELFFromFile(int argc, char *argv[]) {
       return -EINVAL;
     }
 
-    if (mem >= USER_MEM_START_ADDR) {
-      memset((void *)USER_MEM_START_ADDR, 0, mem - USER_MEM_START_ADDR);
-      memset((void *)(mem + size), 0, USER_MEM_END_ADDR - (mem + size));
+    if (mem >= (uint32_t)USER_MEM_START_ADDR) {
+      memset(USER_MEM_START_ADDR, 0, mem - (uint32_t)USER_MEM_START_ADDR);
+      memset((void *)(mem + size), 0, (uint32_t)GetMemorySize() - (mem + size));
     }
   } else
     // Clear all user memory
-    memset((void *)USER_MEM_START_ADDR, 0, USER_MEM_END_ADDR - USER_MEM_START_ADDR);
+    memset(USER_MEM_START_ADDR, 0, (uint32_t)GetMemorySize() - (uint32_t)USER_MEM_START_ADDR);
 
   FlushCache(0);
 
@@ -328,7 +331,8 @@ int loadELFFromFile(int argc, char *argv[]) {
   if (eGSMFlags)
     enableGSM(eGSMFlags);
 
-  return ExecPS2((void *)elfdata.epc, (void *)elfdata.gp, argc, argv);
+  KRAM_ExecPS2((void *)elfdata.epc, (void *)elfdata.gp, argc, argv);
+  __builtin_trap();
 }
 
 // Attempts to reboot IOP with IOPRP image
@@ -503,9 +507,9 @@ uint32_t parseGSMFlags(char *gsmArg) {
 
   if (flags) {
     // 576p mode is unsupported on PS2s with ROMVER <210, so check the ROMVER
-    // and force disable progressive PAL mode if the console is earlier
+    // and enable progressive PAL mode workaround if the console is earlier
     int fd = fileXioOpen("rom0:ROMVER", FIO_O_RDONLY);
-    if (fd < 0) // If ROMVER couldn't be opened for some reason, disable 576p just to be safe
+    if (fd < 0) // If ROMVER couldn't be opened for some reason, enable the 576p workaround just to be safe
       flags |= EGSM_FLAG_NO_576P;
     else {
       char romver[4] = {0};

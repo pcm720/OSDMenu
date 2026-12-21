@@ -1,7 +1,9 @@
 # Embeddable ELF loader
 
-Loads an ELF/KELF file from the path specified in argv[0].  
-Loads in the `0x084000 - 0x0A0000` memory region to avoid possible conflicts with some unpacked homebrew and OSDMenu eGSM and PS1VN.
+Loads an ELF/KELF file from the path specified in argv[0].
+
+eGSM, PS2LOGO patch hooks and ExecPS2 callers are placed in `0x080100 - 0x081b00`.  
+Immediately before calling the `ExecPS2` syscall, the loader wipes its code in the `0x84000-0xa0000` reserved memory region to fix compatibility with programs that use this memory uninitialized.
 
 ## Advanced features
 

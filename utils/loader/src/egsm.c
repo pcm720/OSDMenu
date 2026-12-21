@@ -1,6 +1,7 @@
 #include "ee_asm.h"
 #include "ee_exception_l2.h"
 #include "egsm_api.h"
+#include "kram.h"
 #include <ee_debug.h>
 #include <ee_regs.h>
 #include <gs_privileged.h>
@@ -16,10 +17,10 @@
 #define _TO_KSEG1(x) ((void *)(((uint32_t)(x) & 0x0fffffff) | 0xA0000000))
 
 // Registers from interrupted program
-uint8_t el2_stack[256] __attribute__((aligned(128)));
+KRAM_BSS uint8_t el2_stack[256] __attribute__((aligned(128)));
 
 // Registers from interrupted program
-ee_registers_t el2_regs __attribute__((aligned(128)));
+KRAM_BSS ee_registers_t el2_regs __attribute__((aligned(128)));
 
 typedef void (*fp_SetGsCrt)(short int interlace, short int mode, short int ffmd);
 
@@ -60,7 +61,7 @@ struct gsm_state {
   uint64_t last_display1;
   uint64_t last_display2;
 };
-static struct gsm_state state = {NULL};
+KRAM_BSS static struct gsm_state state = {NULL};
 
 enum MIPS_OP {
   MOP_SPECIAL = 0x00,
@@ -127,7 +128,7 @@ enum MIPS_OP_IMM {
  * 640          *  4 / 4 = 640    * 2 =              1280,       1920
  *
  */
-static uint64_t mod_DISPLAY(struct gsm_state *pstate, uint64_t r) {
+KRAM_TEXT static uint64_t mod_DISPLAY(struct gsm_state *pstate, uint64_t r) {
   int dx = (r) & 0xfff;
   int dy = (r >> 12) & 0x7ff;
   int magh = (r >> 23) & 0x00f;
@@ -173,7 +174,7 @@ static uint64_t mod_DISPLAY(struct gsm_state *pstate, uint64_t r) {
 }
 
 // mode, interlace and ffmd must be set before calling this function
-static void update_scaling_center(struct video_mode *mode) {
+KRAM_TEXT static void update_scaling_center(struct video_mode *mode) {
   int display_width;  // pixel units
   int display_height; // pixel units
   int display_xoff;   // pixel units
@@ -233,7 +234,7 @@ static void update_scaling_center(struct video_mode *mode) {
   mode->y_center = display_yoff + (display_height / 2);
 }
 
-static void update_scaling(struct gsm_state *pstate) {
+KRAM_TEXT static void update_scaling(struct gsm_state *pstate) {
   // Get center positions
   update_scaling_center(&pstate->game);
   update_scaling_center(&pstate->gsm);
@@ -291,7 +292,7 @@ static void update_scaling(struct gsm_state *pstate) {
  *   - code runs in:         kseg0
  *   - stack located at:     kseg0
  */
-void el2_c_handler(ee_registers_t *regs) {
+KRAM_TEXT void el2_c_handler(ee_registers_t *regs) {
   struct gsm_state *pstate = _TO_KSEG0(&state);
   uint32_t cop0_Cause = _ee_mfc0(EE_COP0_Cause);
   uint32_t cop0_ErrorEPC = _ee_mfc0(EE_COP0_ErrorEPC);
@@ -553,7 +554,7 @@ void el2_c_handler(ee_registers_t *regs) {
  *   - code runs in:         kseg0
  *   - stack located at:     kseg0
  */
-static void hook_SetGsCrt(short int interlace, short int mode, short int ffmd) {
+KRAM_TEXT static void hook_SetGsCrt(short int interlace, short int mode, short int ffmd) {
   struct gsm_state *pstate = _TO_KSEG0(&state);
 
   // printf("%s(%d, 0x%x, %d)\n", __FUNCTION__, interlace, mode, ffmd);

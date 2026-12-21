@@ -2,11 +2,13 @@
 
 option(DISABLE_IOPRP "Disable support for loading IOPRP images" ON)
 
+# Source file order matters
 set(SOURCES
-    src/loader.c
+    src/ee_exception_l2.S
+    src/egsm.c
     src/ps2logo.c
-    src/egsm/egsm.c
-    src/egsm/ee_exception_l2.S
+    src/kram.c
+    src/loader.c
 )
 
 if(DISABLE_IOPRP)

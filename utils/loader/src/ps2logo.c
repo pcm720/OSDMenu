@@ -1,3 +1,4 @@
+#include "kram.h"
 #include <kernel.h>
 #include <stdint.h>
 #include <string.h>
@@ -6,11 +7,11 @@
 #include <fileXio_rpc.h>
 #include <fileio.h>
 
-uint8_t isPAL = 0;
+KRAM_BSS uint8_t isPAL;
 
 // Unscrambles the logo
 // Based on code from https://github.com/mlafeldt/ps2logo
-int unscrambleLogo(char *whatever, void *logoBuffer, int bufSize) {
+KRAM_TEXT int unscrambleLogo(char *whatever, void *logoBuffer, int bufSize) {
   uint8_t *logo = 0;
   asm volatile("move %0, $s1" : "=r"(logo)::); // Get logo buffer address from $s1
 
@@ -26,7 +27,7 @@ int unscrambleLogo(char *whatever, void *logoBuffer, int bufSize) {
 // getRegionLoc — region getter function, with ROMVER check call at +8 bytes. Required to display the logo properly
 // cdDecLoc — first sceCdDecSet call in logo handling function
 // checksumLoc — logo checksum check
-int doPatchWithOffsets(uint32_t getRegionLoc, uint32_t cdDecLoc, uint32_t checksumLoc) {
+KRAM_TEXT int doPatchWithOffsets(uint32_t getRegionLoc, uint32_t cdDecLoc, uint32_t checksumLoc) {
   if ((_lw(getRegionLoc) != 0x27bdfff0) || ((_lw(getRegionLoc + 8) & 0xff000000) != 0x0c000000))
     // Make sure get region location target actually points to the expected code
     return -1;
@@ -48,13 +49,13 @@ int doPatchWithOffsets(uint32_t getRegionLoc, uint32_t cdDecLoc, uint32_t checks
   // Replace load from memory with just writing zero to v0 to bypass logo checksum check
   _sw(0x24020000, checksumLoc);
 
-  FlushCache(0);
-  FlushCache(2);
+  KRAM_FlushCache(WRITEBACK_DCACHE);
+  KRAM_FlushCache(INVALIDATE_ICACHE);
   return 0;
 }
 
 // Patches PS2LOGO region checks
-void doPatch() {
+KRAM_TEXT void doPatch() {
   // Using fixed offsets instead of patterns to reduce ELF size:
   // ROM 1.10
   // 0x100178 — region getter function, with ROMVER check call at +8 bytes. Required to display the logo properly
@@ -83,13 +84,15 @@ void doPatch() {
 }
 
 // Wraps ExecPS2 call for ROM 2.00
-void patchedExecPS2(void *entry, void *gp, int argc, char *argv[]) {
+KRAM_TEXT void patchedExecPS2(void *entry, void *gp, int argc, char *argv[]) {
   doPatch();
-  ExecPS2(entry, gp, argc, argv);
+  KRAM_FlushCache(WRITEBACK_DCACHE);
+  KRAM_FlushCache(INVALIDATE_ICACHE);
+  _KRAM_ExecPS2(entry, gp, argc, argv);
 }
 
 // Replaces jump to PS2LOGO entrypoint for ROM 2.20
-void patchedJump(void *entry, void *gp, int argc, char *argv[]) {
+KRAM_TEXT void patchedJump(void *entry, void *gp, int argc, char *argv[]) {
   doPatch();
   asm volatile("j 0x100000"); // Jump to PS2LOGO entrypoint
 }

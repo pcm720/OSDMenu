@@ -12,6 +12,7 @@
 .set noat       # disable assembler from using register $1 (known as the assembler temporary, or $at register) to hold intermediate values when performing macro expansions
 
 #----------------------------------------------------------------------------
+.section .text.kram
 .global el2_asm_handler
 .ent    el2_asm_handler
 el2_asm_handler:
