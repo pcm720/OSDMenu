@@ -29,6 +29,10 @@ void patchOSDRegion(uint8_t *osd);
 void patchOSDAutoDiscHandling(uint8_t *osd);
 
 #ifndef HOSD
+// Patches out the sceCdForbidDVDP call that prevents DVD game discs from working
+// on a cold boot unless the tray is cycled.
+void patchOSDForbidDVDP(uint8_t *osd);
+
 // Protokernel patches
 
 // Extends version menu with custom entries

@@ -20,6 +20,18 @@ static uint32_t patternOSDClockLaunchDisc[] = {
 static uint32_t patternOSDClockLaunchDisc_mask[] = {0xffffffff, 0xffffffff};
 
 #ifndef HOSD
+// Pattern for patching out the sceCdForbidDVDP wait loop
+static uint32_t patternOSDForbidDVDP[] = {
+    0x0c000000, // jal  sceCdForbidDVDP
+    0x00000000, //
+    0x8fa30100, // lw   v1,sp
+    0x30630000, // andi v1,v1,0x??
+    0x1460fffb, // bne  v1,zero,-5
+};
+static uint32_t patternOSDForbidDVDP_mask[] = {
+    0xfc000000, 0x00000000, 0xffffff00, 0xffff0000, 0xffffffff,
+};
+
 // Pattern for overriding disc handling in SCE intro
 // In some ROMs, may appear twice within 0x200 bytes
 static uint32_t patternOSDIntroLaunchDisc[] = {

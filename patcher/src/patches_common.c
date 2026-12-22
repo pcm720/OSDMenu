@@ -56,6 +56,11 @@ char *findString(const char *string, char *buf, uint32_t bufsize) {
 
 // Applies patches and executes OSDSYS
 void patchExecuteOSDSYS(void *epc, void *gp, int argc, char *argv[]) {
+#ifndef HOSD
+  // HDD-OSD doesn't call sceCdForbidDVDP
+  patchOSDForbidDVDP((uint8_t *)epc);
+#endif
+
   // If custom menu is enabled, apply menu patch
   if (settings.patcherFlags & FLAG_CUSTOM_MENU) {
     patchMenu((uint8_t *)epc);
@@ -334,6 +339,8 @@ void launchProtokernelOSDSYS() {
 
   if (SifLoadElf("rom0:OSDSYS", &exec) || (exec.epc < 0))
     return;
+
+  patchOSDForbidDVDP((uint8_t *)exec.epc);
 
   // Find OSDSYS init function
   uint8_t *ptr = findPatternWithMask((uint8_t *)exec.epc, 0x100000, (uint8_t *)patternOSDSYSProtokernelInit,

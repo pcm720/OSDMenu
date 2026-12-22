@@ -1,7 +1,28 @@
+#include "dprintf.h"
 #include "patches_common.h"
 #include "patterns_osd.h"
 #include "settings.h"
 #include <debug.h>
+
+#ifndef HOSD
+// Patches out the sceCdForbidDVDP call that prevents DVD game discs from working
+// on a cold boot unless the tray is cycled.
+//
+// The current understanding is that there's an inherent race condition between the
+// disc detection and the forbid command that makes discs work when the system boots
+// directly into OSDSYS, but not when something else boots OSDSYS.
+void patchOSDForbidDVDP(uint8_t *osd) {
+  // Find the sceCdForbidDVDP loop
+  uint8_t *ptr =
+      findPatternWithMask(osd, 0x200000, (uint8_t *)patternOSDForbidDVDP, (uint8_t *)patternOSDForbidDVDP_mask, sizeof(patternOSDForbidDVDP));
+  if (!ptr)
+    return;
+
+  // NOP out the sceCdForbidDVDP loop
+  for (uint32_t i = 0; i < (sizeof(patternOSDForbidDVDP) / sizeof(uint32_t)); i++)
+    _sw(0x0000000, (uint32_t)ptr + i * 4);
+}
+#endif
 
 // OSD region patch
 void patchOSDRegion(uint8_t *osd) {
