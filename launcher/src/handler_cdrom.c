@@ -27,8 +27,6 @@ extern int size_ps1vn_elf;
 
 // Attempts to load per-title GSM argument from the GSM_CONF_PATH/HOSDGSM_CONF_PATH depending on the device hint
 char *getOSDGSMArgument(char *titleID);
-// Works around the CD/DVD loading issue on <70k consoles by cycling the tray
-void applyOSDCdQuirk();
 
 // Launches the disc while displaying the visual game ID and writing to the history file
 int handleCDROM(int argc, char *argv[]) {
@@ -160,9 +158,6 @@ int startCDROM(int displayGameID, int skipPS2LOGO, int ps1drvFlags, int useDKWDR
       sleep(1);
       discType = sceCdGetDiskType();
     }
-  } else if (settings.flags & FLAG_BOOT_OSD) {
-    applyOSDCdQuirk();
-    sceCdDiskReady(0);
   }
 
   // Make sure the disc is a valid PS1/PS2 disc
@@ -353,24 +348,4 @@ char *getOSDGSMArgument(char *titleID) {
   }
 
   return defaultArg;
-}
-
-// For some reason, launching OSDSYS from homebrew software via ExecOSD or LoadExecPS2 on <70k consoles
-// breaks the CD/DVD loading when the disc is already inserted on boot.
-// This works around the issue by cycling the tray
-void applyOSDCdQuirk() {
-  DPRINTF("CDROM OSD Quirk: cycling the tray\n");
-  uint32_t status;
-  int res = 0;
-  // Open the tray
-  do {
-    sceCdTrayReq(SCECdTrayOpen, (u32 *)&status);
-    res = sceCdStatus();
-  } while (!(res & 0x1));
-
-  // Close the tray
-  do {
-    sceCdTrayReq(SCECdTrayClose, (u32 *)&status);
-    res = sceCdStatus();
-  } while (res & 0x1);
 }
