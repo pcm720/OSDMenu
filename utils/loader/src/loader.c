@@ -38,9 +38,6 @@ DISABLE_PATCHED_FUNCTIONS();
 DISABLE_EXTRA_TIMERS_FUNCTIONS();
 PS2_DISABLE_AUTOSTART_PTHREAD();
 
-// User memory wipe range (defined in linkfile)
-extern char USER_MEM_START_ADDR[];
-
 typedef enum { ShutdownType_None, ShutdownType_HDD, ShutdownType_All } ShutdownType;
 
 // Global flags used by load functions
@@ -241,7 +238,7 @@ int loadEmbeddedELF(int argc, char *argv[]) {
 
   // Clear the memory
   if (elfMem >= (uint32_t)USER_MEM_START_ADDR) {
-    memset(USER_MEM_START_ADDR, 0, elfMem - (uint32_t)USER_MEM_START_ADDR);
+    memset(LOADER_WIPE_END_ADDR, 0, elfMem - (uint32_t)LOADER_WIPE_END_ADDR);
     memset((void *)(elfMem + elfSize), 0, (uint32_t)GetMemorySize() - (elfMem + elfSize));
     FlushCache(0);
   }
@@ -258,8 +255,7 @@ int loadEmbeddedELF(int argc, char *argv[]) {
   if (eGSMFlags)
     enableGSM(eGSMFlags);
 
-  KRAM_ExecPS2((void *)entry, NULL, argc, argv);
-  __builtin_trap();
+  return KRAM_ExecPS2((void *)entry, NULL, argc, argv);
 }
 
 // Loads and executes the ELF elfPath points to.
@@ -276,12 +272,12 @@ int loadELFFromFile(int argc, char *argv[]) {
     }
 
     if (mem >= (uint32_t)USER_MEM_START_ADDR) {
-      memset(USER_MEM_START_ADDR, 0, mem - (uint32_t)USER_MEM_START_ADDR);
+      memset(LOADER_WIPE_END_ADDR, 0, mem - (uint32_t)LOADER_WIPE_END_ADDR);
       memset((void *)(mem + size), 0, (uint32_t)GetMemorySize() - (mem + size));
     }
   } else
     // Clear all user memory
-    memset(USER_MEM_START_ADDR, 0, (uint32_t)GetMemorySize() - (uint32_t)USER_MEM_START_ADDR);
+    memset(LOADER_WIPE_END_ADDR, 0, (uint32_t)GetMemorySize() - (uint32_t)LOADER_WIPE_END_ADDR);
 
   FlushCache(0);
 
@@ -331,8 +327,7 @@ int loadELFFromFile(int argc, char *argv[]) {
   if (eGSMFlags)
     enableGSM(eGSMFlags);
 
-  KRAM_ExecPS2((void *)elfdata.epc, (void *)elfdata.gp, argc, argv);
-  __builtin_trap();
+  return KRAM_ExecPS2((void *)elfdata.epc, (void *)elfdata.gp, argc, argv);
 }
 
 // Attempts to reboot IOP with IOPRP image

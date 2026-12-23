@@ -11,41 +11,32 @@
 */
 
 #include "kram.h"
-#include <elf.h>
-#include <iopcontrol.h>
-#include <iopcontrol_special.h>
 #include <kernel.h>
-#include <libcdvd-common.h>
-#include <loadfile.h>
-#include <ps2sdkapi.h>
-#include <sifrpc.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <string.h>
+#include <stddef.h>
 #include <syscallnr.h>
-#include <unistd.h>
-
-#define NEWLIB_PORT_AWARE
-#include <fileXio_rpc.h>
-#include <fileio.h>
-#include <hdd-ioctl.h>
-#include <io_common.h>
 
 //
 // KRAM loader code
 //
 
-// Loader wipe range (defined in linkfile)
-extern char LOADER_WIPE_START_ADDR[];
-extern char LOADER_WIPE_END_ADDR[];
-
 #define KRAM_MAX_ARGS 16
 #define KRAM_ARG_BUF_SIZE 640
 
-KRAM_BSS static char kramArgBuf[KRAM_ARG_BUF_SIZE] = {0};
-KRAM_BSS static char *kramArgv[KRAM_MAX_ARGS] = {0};
+KRAM_BSS static struct {
+  void *entry;
+  void *gp;
+  int argc;
+  char **argv;
+  // argv storage
+  char argBuf[KRAM_ARG_BUF_SIZE];
+  char *argPtrs[KRAM_MAX_ARGS];
+} execThreadData;
 
-// Syscall wrappers that remain usable after the bram wipe
+// The stack can be left in the main loader region to save space
+// as it's only used until the last memory wipe
+static unsigned char execThreadStack[2048] __attribute__((aligned(16)));
+
+// Syscall wrappers that remain usable after the main region wipe
 KRAM_TEXT void KRAM_FlushCache(int32_t operation) {
   register s32 a0 asm("a0") = operation;
   asm volatile("li $3, %[nr]; syscall" : "+r"(a0) : [nr] "n"(__NR_FlushCache) : "v1", "memory");
@@ -85,26 +76,72 @@ static int copyArgs(char *dstBuf, int bufSize, char **dstArgv, int maxArgs, int 
   return copied;
 }
 
-KRAM_TEXT __attribute__((noreturn)) void KRAM_ExecPS2(void *entry, void *gp, int argc, char *argv[]) {
-  int largc;
-  char **largv;
-
-  // Copy arguments
-  largc = copyArgs(kramArgBuf, KRAM_ARG_BUF_SIZE, kramArgv, KRAM_MAX_ARGS, argc, argv);
-  largv = largc ? kramArgv : NULL;
-
-  // Wipe the loader memory
-  uint32_t i;
-  for (i = (uint32_t)LOADER_WIPE_START_ADDR; i < (uint32_t)LOADER_WIPE_END_ADDR; i += 64) {
+static inline __attribute__((always_inline)) void wipeMemory(uint32_t start, uint32_t end) {
+  for (uint32_t i = start; i < end; i += 64) {
     __asm__ __volatile__("\tsq $0, 0(%0) \n"
                          "\tsq $0, 16(%0) \n"
                          "\tsq $0, 32(%0) \n"
-                         "\tsq $0, 48(%0) \n" ::"r"(i));
+                         "\tsq $0, 48(%0) \n" ::"r"(i)
+                         : "memory");
   }
+}
 
-  // Flush cache and call ExecPS2 using raw syscalls
+// Main exec function
+KRAM_TEXT static __attribute__((noreturn)) void execPS2(void *arg) {
+  // Copy the arguments into KRAM storage before wiping the main region
+  execThreadData.argc =
+      copyArgs(execThreadData.argBuf, KRAM_ARG_BUF_SIZE, execThreadData.argPtrs, KRAM_MAX_ARGS, execThreadData.argc, execThreadData.argv);
+  execThreadData.argv = execThreadData.argc ? execThreadData.argPtrs : NULL;
+
+  wipeMemory((uint32_t)KMEM_WIPE_START_ADDR, (uint32_t)KMEM_WIPE_END_ADDR);
+  wipeMemory((uint32_t)LOADER_WIPE_START_ADDR, (uint32_t)LOADER_WIPE_END_ADDR);
+
   KRAM_FlushCache(0);
   KRAM_FlushCache(2);
-  _KRAM_ExecPS2(entry, gp, largc, largv);
+  _KRAM_ExecPS2(execThreadData.entry, execThreadData.gp, execThreadData.argc, execThreadData.argv);
   __builtin_trap();
+}
+
+// ExecPS2 keeps the caller's thread ID.
+// Some games assume their main thread is thread 1, so we'll try to match that
+int KRAM_ExecPS2(void *entry, void *gp, int argc, char *argv[]) {
+  execThreadData.entry = entry;
+  execThreadData.gp = gp;
+  execThreadData.argc = argc;
+  execThreadData.argv = argv;
+
+  if (GetThreadId() == 1)
+    // Run ExecPS2 directly
+    execPS2(NULL);
+
+  // Terminate thread with ID 1
+  TerminateThread(1);
+  DeleteThread(1);
+
+  ee_thread_t thread = {0};
+  thread.func = execPS2;
+  thread.stack = execThreadStack;
+  thread.stack_size = sizeof(execThreadStack);
+  thread.gp_reg = &_gp;
+  thread.initial_priority = 0;
+  // Keep creating threads until the kernel allocates us ID 1
+  int tid;
+  while (1) {
+    tid = CreateThread(&thread);
+    if (tid < 0)
+      return tid;
+    if (tid == 1)
+      break;
+    DeleteThread(tid);
+  }
+
+  int ret = StartThread(tid, NULL);
+  if (ret < 0) {
+    DeleteThread(1);
+    return ret;
+  }
+
+  // The rest will be executed in the exec thread
+  ExitDeleteThread();
+  __builtin_unreachable();
 }

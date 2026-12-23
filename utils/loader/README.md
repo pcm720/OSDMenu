@@ -3,7 +3,8 @@
 Loads an ELF/KELF file from the path specified in argv[0].
 
 eGSM, PS2LOGO patch hooks and ExecPS2 callers are placed in `0x080100 - 0x081b00`.  
-Immediately before calling the `ExecPS2` syscall, the loader wipes its code in the `0x84000-0xa0000` reserved memory region to fix compatibility with programs that use this memory uninitialized.
+Immediately before calling the `ExecPS2` syscall, the loader wipes its code in the `0x84000-0xa0000` reserved memory region to fix compatibility with programs that use this memory uninitialized.  
+It also ensures the ExecPS2 call executes from the thread with ID 1 to be in line with assumptions some retail games have.
 
 ## Advanced features
 

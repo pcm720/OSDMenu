@@ -26,8 +26,11 @@ PHDRS {
 }
 
 /* Cleared by KRAM_ExecPS2 */
+KMEM_WIPE_START_ADDR = 0x80000;
+KMEM_WIPE_END_ADDR = ORIGIN(kram);
 LOADER_WIPE_START_ADDR = 0x84000;
 LOADER_WIPE_END_ADDR = 0xA0000;
+
 /* Cleared before loading the target ELF file into memory */
 USER_MEM_START_ADDR = 0x100000;
 
