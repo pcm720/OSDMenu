@@ -110,7 +110,7 @@ DKWDRV and custom payload paths are limited to 49 characters.
 20. `OSDSYS_selected_color` — color of selected menu entry
 21. `OSDSYS_unselected_color` — color of unselected menu entry
 22. `name_OSDSYS_ITEM_???` — menu entry name
-23. `path?_OSDSYS_ITEM_???` — path to ELF. Also supports the following special paths: `cdrom`, `OSDSYS`, `POWEROFF`
+23. `path?_OSDSYS_ITEM_???` — path to ELF. Also supports the following special paths: `cdrom`, `dvd`, `OSDSYS`, `POWEROFF`
 24. `arg_OSDSYS_ITEM_???` — custom argument to be passed to the ELF. Each argument needs a separate entry.
 
 #### Disc/application launch modifiers
@@ -122,6 +122,8 @@ DKWDRV and custom payload paths are limited to 49 characters.
 30. `ps1drv_use_ps1vn` — will run PS1DRV using the PS1DRV Video Mode Negator
 32. `app_gameid` — if enabled, visual Game ID will be displayed for ELF applications launched from OSDMenu. The ID is generated from the ELF name (up to 11 characters).
 32. `path_DKWDRV_ELF` — custom path to DKWDRV.ELF (exclsuive to OSDMenu). The path **must** be on the memory card or XFROM, the default value is `mc?:/BOOT/DKWDRV.ELF` or `xfrom:/osdmenu/DKWDRV.ELF` when running from XFROM
+33. `path_DVDPLAYER_ELF` — custom DVD Player path for `dvd` entries and DVD Video discs launched from the browser
+34. `path_ESR_ELF` — ESR launcher path for `dvd` entries and ESR discs launched from the browser
 
 To add a custom separator to the menu, add a `name_OSDSYS_ITEM_???` entry that starts with `$!`.  
 This will make the entry inactive, but still show it in the OSD without the `$!` prefix.

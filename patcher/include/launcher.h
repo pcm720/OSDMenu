@@ -19,6 +19,9 @@ void launchItem(char *item);
 // Uses the launcher to run the disc
 void launchDisc();
 
+// Uses the launcher to run the DVD Video disc
+void launchDVDDisc();
+
 // Uses the launcher to run the HDD app
 void launchHDDApplication();
 

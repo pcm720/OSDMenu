@@ -542,6 +542,7 @@ void patchDiscLaunch(uint8_t *osd) {
   discLaunchHandlers[0] = (uint32_t)launchDisc; // Overwrite PS2 DVD function pointer
   discLaunchHandlers[1] = (uint32_t)launchDisc; // Overwrite PS2 CD function pointer
   discLaunchHandlers[2] = (uint32_t)launchDisc; // Overwrite PS1 function pointer
+  discLaunchHandlers[3] = (uint32_t)launchDVDDisc; // Overwrite DVD Video function pointer
 #ifdef HOSD
   discLaunchHandlers[7] = (uint32_t)launchHDDApplication; // Overwrite HDD application function pointer
 #endif
@@ -793,6 +794,7 @@ void patchDiscLaunchProtokernel(uint8_t *osd) {
   discLaunchHandlers[2] = (uint32_t)launchDisc; // Overwrite protokernel PS2 DVD function pointer
   discLaunchHandlers[3] = (uint32_t)launchDisc; // Overwrite protokernel PS2 CD function pointer
   discLaunchHandlers[4] = (uint32_t)launchDisc; // Overwrite protokernel PS1 function pointer
+  discLaunchHandlers[5] = (uint32_t)launchDVDDisc; // Overwrite protokernel DVD Video function pointer
 }
 
 // Finds some drawing functions. Unused.

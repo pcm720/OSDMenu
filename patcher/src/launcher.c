@@ -13,7 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 
-char *argv[7] = {0};
+char *argv[8] = {0};
 int argc = 0;
 int LoadELFFromFile(int argc, char *argv[]);
 
@@ -58,16 +58,7 @@ void launchItem(char *item) {
   FlushCache(2);
 
   // Build argv for the launcher
-  if (strcmp(item, "cdrom")) {
-    if (!strncmp(item, "osdm", 4))
-      argv[argc++] = item;
-    else {
-      argv[argc++] = "";
-      argv[argc++] = item;
-      // For generic paths, add -appid flag if app game ID is enabled
-      argv[argc++] = (settings.patcherFlags & FLAG_APP_GAMEID) ? "-appid" : "";
-    }
-  } else {
+  if (!strcmp(item, "cdrom")) {
     // Handle CDROM
     argv[argc++] = item;
     argv[argc++] = (settings.patcherFlags & FLAG_SKIP_PS2_LOGO) ? "-nologo" : "";
@@ -92,7 +83,31 @@ void launchItem(char *item) {
       argv[argc++] = (osdConfig.ps1drvConfig & 0x10) ? "-ps1smooth" : "";
       argv[argc++] = (!(settings.patcherFlags & FLAG_PS1DRV_USE_VN)) ? "" : "-ps1vneg";
     }
+  } else if (!strcmp(item, "dvd")) {
+    // Handle CDROM
+    argv[argc++] = item;
+    if (settings.dvdPlayerArg[0]) {
+      argv[argc++] = calloc(sizeof(char), 13 + strlen(settings.dvdPlayerArg));
+      strcat(argv[argc - 1], "-dvdplayer=");
+      strcat(argv[argc - 1], settings.dvdPlayerArg);
+    }
+    if (settings.esrLauncherArg[0]) {
+      argv[argc++] = calloc(sizeof(char), 6 + strlen(settings.esrLauncherArg));
+      strcat(argv[argc - 1], "-esr=");
+      strcat(argv[argc - 1], settings.esrLauncherArg);
+    }
+  } else {
+    // Handle paths
+    if (!strncmp(item, "osdm", 4))
+      argv[argc++] = item;
+    else {
+      argv[argc++] = "";
+      argv[argc++] = item;
+      // For generic paths, add -appid flag if app game ID is enabled
+      argv[argc++] = (settings.patcherFlags & FLAG_APP_GAMEID) ? "-appid" : "";
+    }
   }
+
 #ifndef HOSD
   if (settings.mcSlot == 2)
     argv[argc++] = "-xosd";
@@ -117,6 +132,8 @@ void launchItem(char *item) {
 
 // Uses the launcher to run the disc
 void launchDisc() { launchItem("cdrom"); }
+// Uses the launcher to run the DVD Video disc
+void launchDVDDisc() { launchItem("dvd"); }
 
 // Uses the launcher to run the HDD app
 void launchHDDApplication() {

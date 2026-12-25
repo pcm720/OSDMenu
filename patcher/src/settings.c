@@ -1,6 +1,7 @@
 #include "settings.h"
 #include "defaults.h"
 #include "gs.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #define NEWLIB_PORT_AWARE
@@ -216,13 +217,31 @@ int loadConfig(void) {
     }
 #ifndef HOSD
     if (!strcmp(name, "path_DKWDRV_ELF")) {
-      if (strlen(value) < 4 || strncmp(value, "mc", 2))
+      if (strlen(value) < 4 ||                            //
+          strlen(value) >= sizeof(settings.dkwdrvPath) || //
+          strncmp(value, "mc", 2))
         continue; // Accept only memory card paths
 
-      strncpy(settings.dkwdrvPath, value, (sizeof(settings.dkwdrvPath) / sizeof(char)) - 1);
+      strcpy(settings.dkwdrvPath, value);
       continue;
     }
 #endif
+    if (!strcmp(name, "path_DVDPLAYER_ELF")) {
+      if (!value[0] || //
+          strlen(value) >= sizeof(settings.dvdPlayerArg))
+        continue;
+
+      strcpy(settings.dvdPlayerArg, value);
+      continue;
+    }
+    if (!strcmp(name, "path_ESR_ELF")) {
+      if (!value[0] || //
+          strlen(value) >= sizeof(settings.dvdPlayerArg))
+        continue;
+
+      strcpy(settings.esrLauncherArg, value);
+      continue;
+    }
     if (!strcmp(name, "OSDSYS_video_mode")) {
       if (!strcmp(value, "AUTO"))
         settings.videoMode = 0;
@@ -378,6 +397,8 @@ void initConfig(void) {
   }
   settings.menuItemCount = 0;
   settings.romver[0] = '\0';
+  settings.dvdPlayerArg[0] = '\0';
+  settings.esrLauncherArg[0] = '\0';
 #ifndef HOSD
   settings.dkwdrvPath[0] = '\0'; // Can be null
   settings.mcSlot = 0;
