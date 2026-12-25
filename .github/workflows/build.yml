@@ -56,6 +56,9 @@ jobs:
         run: |
           echo "GIT_VERSION=$(git describe --always --dirty --tags --exclude nightly)" >> $GITHUB_ENV
 
+      - name: Generate release description
+        run: bash utils/scripts/get-changelog.sh > "$RUNNER_TEMP/release-description.md"
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
 
@@ -65,6 +68,7 @@ jobs:
           zip -r ../osdmenu-${{ env.GIT_VERSION }}.zip ./*
 
       - uses: "marvinpinto/action-automatic-releases@latest"
+        id: nightly_release
         if: github.ref == 'refs/heads/main'
         with:
           repo_token: "${{ secrets.GITHUB_TOKEN }}"
@@ -75,9 +79,16 @@ jobs:
             osdmenu-${{ env.GIT_VERSION }}.zip
 
       - uses: "marvinpinto/action-automatic-releases@latest"
+        id: tagged_release
         if: startsWith(github.ref, 'refs/tags/v')
         with:
           repo_token: "${{ secrets.GITHUB_TOKEN }}"
           draft: true
           files: |
             osdmenu-${{ env.GIT_VERSION }}.zip
+
+      - name: Set release description
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.nightly_release.outputs.automatic_releases_tag || steps.tagged_release.outputs.automatic_releases_tag }}
+        run: gh release edit "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-description.md"
