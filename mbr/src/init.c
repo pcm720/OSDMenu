@@ -1,4 +1,5 @@
 #include "init.h"
+#include "dprintf.h"
 #include <fcntl.h>
 #include <iopcontrol.h>
 #include <iopheap.h>
@@ -7,7 +8,10 @@
 #include <ps2sdkapi.h>
 #include <sbv_patches.h>
 #include <sifrpc.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <string.h>
+#include <syscallnr.h>
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>
 #include <fileio.h>
@@ -128,4 +132,70 @@ int initModules(TargetDevice device) {
     }
   }
   return -1;
+}
+
+// Disables the Macrovision protection by pre-patching arguments to SetGsHParam
+// Works on other consoles, but only required on PSX because it's enforced for all content, including games
+//
+// Based on code by asmblur
+// Thanks to l_oliveira for proposing this patch
+extern const uint32_t psx_video_hook_start[];
+__attribute__((used, noipa)) static void psxVideoHook(void) {
+  __asm__ volatile(".set push\n"
+                   ".set noat\n"
+                   ".set noreorder\n"
+                   ".globl psx_video_hook_start\n"
+                   "psx_video_hook_start:\n"
+                   "    addiu  $at, $zero, 0x83\n"
+                   "    bne    $a3, $at, 1f\n"
+                   "    daddiu $at, $zero, 0x300\n"
+                   "    lui    $at, 0xbf80\n"
+                   "    lw     $at, 0x1450($at)\n"
+                   "    bgez   $at, 1f\n"
+                   "    daddiu $at, $zero, 0x2000\n"
+                   "    lui    $at, 0xc000\n"
+                   "1:\n"
+                   "    movz   $at, $zero, $a0\n"
+                   ".if (. - psx_video_hook_start) != 0x24\n"
+                   ".error \"Unexpected PSX video hook jump offset\"\n"
+                   ".endif\n"
+                   "    jr     $ra\n"
+                   "     or    $a0, $a0, $at\n"
+                   ".if (. - psx_video_hook_start) != 0x2c\n"
+                   ".error \"Unexpected PSX video hook size\"\n"
+                   ".endif\n"
+                   ".set pop\n");
+}
+
+void installPSXVideoFix(void) {
+  // Place the hook at 0x80000e00
+  uint8_t *const targetAddr = (uint8_t *)0x80000e00;
+
+  // Enter the kernel mode
+  DIntr();
+  ee_kmode_enter();
+
+  // Get the original handler
+  uintptr_t originalHandler = (uintptr_t)GetSyscallHandler(__NR_SetGsHParam);
+  int isInstalled = originalHandler != (uintptr_t)targetAddr;
+  if (!isInstalled)
+    goto out;
+
+  // Copy the payload to the target address
+  memcpy(targetAddr, psx_video_hook_start, 0x2c);
+  // Patch in the jump address
+  *(uint32_t *)(targetAddr + 0x24) = 0x08000000 | ((originalHandler >> 2) & 0x03ffffff);
+
+out:
+  // Exit kernel mode
+  ee_kmode_exit();
+  EIntr();
+  FlushCache(0);
+  FlushCache(2);
+
+  if (isInstalled)
+    // Replace the syscall
+    SetSyscall(__NR_SetGsHParam, targetAddr);
+
+  DPRINTF("PSX video hook %s\n", (isInstalled) ? "installed" : "already installed");
 }

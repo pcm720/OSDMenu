@@ -77,6 +77,9 @@ int main(int argc, char *argv[]) {
   if ((res = loadConfig()))
     DPRINTF("WARN: Failed to load the config file: %d, will use defaults\n", res);
 
+  if (settings.isPSX)
+    installPSXVideoFix();
+
   initializeOSDConfig();
 
   // Handle OSD arguments when there are any additional arguments when running

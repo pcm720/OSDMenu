@@ -10,4 +10,8 @@ typedef enum {
 // Loads IOP modules
 int initModules(TargetDevice device);
 
+// Disables the Macrovision protection by installing a resident kernel-mode hook
+// that pre-patches arguments to SetGsHParam
+void installPSXVideoFix(void);
+
 #endif
