@@ -5,10 +5,13 @@
 #include "defaults.h"
 #include "disc.h"
 #include "dprintf.h"
+#include "errno.h"
 #include "game_id.h"
 #include "hdd.h"
+#include "init.h"
 #include "loader.h"
 #include "patinfo.h"
+#include "psxinit.h"
 #include <ctype.h>
 #include <debug.h>
 #include <kernel.h>
@@ -136,7 +139,7 @@ int handleOSDArgs(int argc, char *argv[]) {
     res = startGameDisc();
   else if (!strcmp(argv[1], "BootDvdVideo"))
     // Execute DVD Player
-    res = startDVDVideo();
+    handleDVDVideo(0);
   else if (!strcmp(argv[1], "DnasPs1Emu") ||    //
            !strcmp(argv[1], "DnasPs2Native") || //
            !strcmp(argv[1], "DnasPs2Hdd"))
@@ -175,19 +178,9 @@ void handleDNAS(int argc, char *argv[]) {
   executeELF(&opts);
 }
 
-// Starts the executable pointed to by argv[0]
-// Supports the following paths:
-// $HOSDSYS — will run HOSDMenu or HDD-OSD. Make sure argv has space for the additional -mbrboot argument.
-// $PSBBN — will run PSBBN without encrypting the arguments
-// $XOSD — will run xosdmain.elf
-// hdd?:<partition path>:PATINFO — will boot from HDD partition attribute area
-// hdd?:<partition path>:pfs:<PFS path> — ELF from the HDD
-// ata?:<partition path>:pfs:<PFS path> — ELF from the exFAT
-// mc?: — ELF from the memory card
-// xfrom: — ELF from the XFROM
-// cdrom — CD/DVD
-// dvd — DVD Player
-int handleConfigPath(int argc, char *argv[]) {
+int handleConfigPath(int argc, char *argv[]) { return handlePath(argc, argv, 0); }
+
+int handlePath(int argc, char *argv[], int skipPSXSwitch) {
   if (!strcmp(argv[argc - 1], "-noflags")) {
     DPRINTF("Resetting configuration flags\n");
     // Reset config flags and remove the last argument
@@ -199,9 +192,11 @@ int handleConfigPath(int argc, char *argv[]) {
     // Start the CD/DVD
     return startGameDisc();
 
-  if (!strcmp(argv[0], "dvd"))
+  if (!strcmp(argv[0], "dvd")) {
     // Start the DVD Player
-    return startDVDVideo();
+    handleDVDVideo(0);
+    return -ENOENT;
+  }
 
   if (!strcmp(argv[0], "$HOSDSYS")) {
     // Start HOSDMenu or HOSDSYS
@@ -286,6 +281,8 @@ start:
   LoadOptions opts = {0};
   opts.argc = parseGlobalFlags(argc, argv, &opts);
   opts.argv = argv;
+  if (skipPSXSwitch)
+    return loadELF(&opts);
   return executeELF(&opts);
 }
 

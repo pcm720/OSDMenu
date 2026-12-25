@@ -3,6 +3,7 @@
 
 #include "cnf.h"
 #include "loader.h"
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 
@@ -50,6 +51,8 @@ typedef struct {
   uint8_t isPSX;
   int8_t osdLanguage;
   int8_t osdScreenType;
+  char *dvdPlayerPath;
+  char *esrLauncherPath;
 } Settings;
 
 // Stores MBR settings

@@ -2,6 +2,7 @@
 #include "common.h"
 #include "defaults.h"
 #include "dprintf.h"
+#include "dvdvideo.h"
 #include "hdd.h"
 #include <ctype.h>
 #include <errno.h>
@@ -22,11 +23,11 @@ char xfromConfigPath[] = "xfrom:" HOSDMBR_CONF_PATH;
 
 int loadConfig() {
   // Init default values
-  settings.flags = FLAG_ENABLE_GAMEID;
-  settings.paths = NULL;
-  settings.isPSX = 0;
-  settings.osdLanguage = -1;
-  settings.osdScreenType = -1;
+  settings = (Settings){
+      .flags = FLAG_ENABLE_GAMEID,
+      .osdLanguage = -1,
+      .osdScreenType = -1,
+  };
 
   int fd = open("rom0:PSXVER", O_RDONLY);
   if (fd >= 0) {
@@ -249,6 +250,16 @@ int loadConfig() {
         settings.osdLanguage = LANGUAGE_TRAD_CHINESE;
       else if (!strcmp(valuePtr, "sch"))
         settings.osdLanguage = LANGUAGE_SIMPL_CHINESE;
+      continue;
+    }
+    if (!strncmp(lineBuffer, "dvd_player_path", 15)) {
+      if (strcmp(valuePtr, "dvd") && strcmp(valuePtr, "cdrom"))
+        settings.dvdPlayerPath = strdup(valuePtr);
+      continue;
+    }
+    if (!strncmp(lineBuffer, "dvd_esr_path", 12)) {
+      if (strcmp(valuePtr, "dvd") && strcmp(valuePtr, "cdrom"))
+        settings.esrLauncherPath = strdup(valuePtr);
       continue;
     }
   }

@@ -15,6 +15,7 @@ set(EE_SOURCES
 # Common files
 list(APPEND EE_SOURCES
     ../common/src/cnf.c
+    ../common/src/dvdvideo.c
     ../common/src/history.c
     ../common/src/game_id.c
     ../common/src/loader.c

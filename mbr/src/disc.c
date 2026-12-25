@@ -1,9 +1,13 @@
+#include "disc.h"
 #include "cnf.h"
 #include "common.h"
 #include "config.h"
 #include "defaults.h"
 #include "dprintf.h"
+#include "dvdvideo.h"
+#include "errno.h"
 #include "game_id.h"
+#include "handlers.h"
 #include "hdd.h"
 #include "history.h"
 #include "init.h"
@@ -37,7 +41,9 @@ void handlePS2Disc(char *bootPath, char *eGSMArgument);
 int startGameDisc() {
   if (settings.isPSX) {
     switchPSX();
-    initModules(Target_Default);
+    int res = initModules(Target_Default);
+    if (res)
+      return res;
   }
 
   if (!sceCdInit(SCECdINIT)) {
@@ -70,8 +76,15 @@ int startGameDisc() {
     }
   }
 
-  // Make sure the disc is a valid PS1/PS2 disc
+  // Start the DVD Player for DVD Video discs
   discType = sceCdGetDiskType();
+  if (discType == SCECdDVDV) {
+    sceCdInit(SCECdEXIT);
+    handleDVDVideo(1);
+    return -ENOENT;
+  }
+
+  // Make sure the disc is a valid PS1/PS2 disc
   if (!(discType >= SCECdPSCD && discType <= SCECdPS2DVD)) {
     bootFail("CDROM ERROR: Unsupported disc type\n");
     sceCdInit(SCECdEXIT);
@@ -227,87 +240,69 @@ void handlePS2Disc(char *bootPath, char *eGSMArgument) {
   loadELF(&opts);
 }
 
-static char dvdPlayerPath[] = "mcX:/BXEXEC-DVDPLAYER/dvdplayer.elf";
+// Starts the DVD Player from a custom path, memory card update or ROM
+void handleDVDVideo(int skipInit) {
+  if (!skipInit) {
+    if (settings.isPSX)
+      switchPSX();
 
-// Reads ROM version from rom0:ROMVER and initializes dvdPlayerPath with region-specific letter
-static inline int setDVDPlayerDir(void) {
-  int romverFd = open("rom0:ROMVER", O_RDONLY);
-  if (romverFd < 0) {
-    return -ENOENT;
+    int res = initModules(Target_Default);
+    if (res)
+      bootFail("DVD ERROR: Failed to initialize modules\n");
   }
 
-  char romverStr[5];
-  read(romverFd, romverStr, 5);
-  close(romverFd);
+  sceCdInit(SCECdINIT);
+  // Wait until the drive is ready
+  sceCdDiskReady(0);
+  int discType = sceCdGetDiskType();
 
-  switch (romverStr[4]) {
-  case 'C': // China
-    dvdPlayerPath[6] = 'C';
-    break;
-  case 'E': // Europe
-    dvdPlayerPath[6] = 'E';
-    break;
-  case 'H': // Asia
-  case 'A': // USA
-    dvdPlayerPath[6] = 'A';
-    break;
-  default: // Japan
-    dvdPlayerPath[6] = 'I';
-  }
-
-  return 0;
-}
-
-// Starts the DVD Player from a memory card or ROM
-int startDVDVideo() {
-  if (settings.isPSX) {
-    switchPSX();
-    initModules(Target_Default);
-  }
-
-  char *argv[4];
-
-  // Check memory cards for DVD Player update first
-  if (!setDVDPlayerDir()) {
-    int res = -1;
-
-    for (int i = '0'; i < '2'; i++) {
-      dvdPlayerPath[2] = i;
-      if ((res = checkFile(dvdPlayerPath)) >= 0)
-        break;
-    }
-
-    if (res >= 0) {
-      shutdownDEV9();
-
-      // Build the executable path
-      char elfArg[39];
-      sprintf(elfArg, "-x %s", dvdPlayerPath);
-
-      // Build arguments for moduleload
-      argv[0] = "-m rom0:SIO2MAN";
-      argv[1] = "-m rom0:MCMAN";
-      argv[2] = "-m rom0:MCSERV";
-      argv[3] = elfArg;
-
-      LoadExecPS2("moduleload", 4, argv);
-      return -1;
+  if ((discType >= SCECdNODISC) && (discType < SCECdUNKNOWN)) {
+    msg("\n\nWaiting for DVD Video disc\n");
+    while ((discType >= SCECdNODISC) && (discType < SCECdUNKNOWN)) {
+      sleep(1);
+      discType = sceCdGetDiskType();
     }
   }
 
-  // Boot the built-in DVD Player from ROM
-  if (checkFile("rom1:DVDID") < 0) {
-    bootFail("This PlayStation 2 system does not have the built-in DVD Player.\n\tPlease install a DVD Player update to your memory card.");
+  discType = sceCdGetDiskType();
+  if (discType != SCECdDVDV) {
+    sceCdInit(SCECdEXIT);
+    bootFail("DVD ERROR: Unsupported disc type\n");
+  }
+
+  DPRINTF("DVD: Checking for ESR\n");
+  if (checkESR()) {
+    sceCdInit(SCECdEXIT);
+    if (settings.esrLauncherPath) {
+      DPRINTF("Starting ESR launcher at %s\n", settings.dvdPlayerPath);
+      char *argv[2] = {settings.esrLauncherPath};
+      handlePath(1, argv, 1);
+      bootFail("DVD ERROR: Failed to launch the ESR Launcher\n");
+    } else
+      bootFail("DVD ERROR: ESR launcher path not set\n");
+  }
+
+  DPRINTF("DVD: Non-ESR disc, launching a DVD Player\n");
+  if (settings.dvdPlayerPath) {
+    DPRINTF("DVD: Using custom DVD Player path: %s\n", settings.dvdPlayerPath);
+    char *argv[2] = {settings.dvdPlayerPath};
+    handlePath(1, argv, 1);
+    bootFail("DVD ERROR: Failed to launch the DVD Player\n");
   }
 
   shutdownDEV9();
 
-  argv[0] = "-k rom1:EROMDRV";
-  argv[1] = "-m erom0:UDFIO";
-  argv[2] = "-x erom0:DVDELF";
+  // Check if there is a DVD Player update on the memory card
+  char *updatePath = findDVDPlayerUpdate();
+  if (updatePath) {
+    char *argv[] = {updatePath};
+    handlePath(1, argv, 1);
+    bootFail("DVD ERROR: Failed to launch the DVD Player\n");
+  }
 
-  LoadExecPS2("moduleload2 rom1:UDNL rom1:DVDCNF", 3, argv);
-  return -1;
+  // Fallback to the ROM1 player
+  bootROMDVDPlayer();
+  msg("DVD ERROR: No built-in DVD Player or memory card update found\n");
 }
 
 // Executes the sceCdAutoAdjustCtrl call
