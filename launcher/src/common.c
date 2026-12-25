@@ -92,6 +92,11 @@ int handleGenericPath(DeviceType device, int argc, char *argv[]) {
 
 // Attempts to launch ELF from device and path in path
 int launchPath(int argc, char *argv[]) {
+#ifdef CDROM
+  if (!strcmp(argv[0], "dvd"))
+    return handleDVDVideo(argc, argv);
+#endif
+
   int ret = 0;
   switch (guessDeviceType(argv[0])) {
   case Device_MemoryCard:

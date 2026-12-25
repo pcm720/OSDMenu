@@ -168,7 +168,7 @@ endif()
 
 # CDROM support
 if(LAUNCHER_CDROM)
-  list(APPEND EE_SOURCES src/handler_cdrom.c)
+  list(APPEND EE_SOURCES src/handler_cdrom.c src/handler_dvdvideo.c ../common/src/dvdvideo.c)
   list(APPEND IRX_FILES xparam.irx)
   list(APPEND ELF_FILES ps1vn.elf)
   add_compile_definitions(CDROM)

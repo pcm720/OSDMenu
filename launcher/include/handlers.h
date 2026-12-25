@@ -18,6 +18,12 @@ int handleBDM(DeviceType device, int argc, char *argv[]);
 int handleCDROM(int argc, char *argv[]);
 int startCDROM(int displayGameID, int skipPS2LOGO, int ps1drvFlags, int useDKWDRV, int skipInit);
 
+// handler_dvdvideo.c
+//
+// Starts the DVD Player from a custom path, memory card update or ROM
+int handleDVDVideo(int argc, char *argv[]);
+int startDVDVideo(int skipInit);
+
 // handler_osdm.c
 //
 // Loads ELF specified in OSDMENU.CNF on the memory card or on the APA partition specified in HOSD_CONF_PARTITION

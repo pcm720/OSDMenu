@@ -3,6 +3,7 @@
 
 #include "loader.h"
 #include <debug.h>
+#include <limits.h>
 #include <stdint.h>
 
 #define USB_MOUNTPOINT "mass0:"
@@ -49,6 +50,8 @@ typedef struct {
   char *gsmArgument;             // eGSM argument
   char *titleID;                 // Custom title ID
   char *dkwdrvPath;              // Custom DKWDRV path
+  char *dvdPlayerPath;           // Custom DVD Player path
+  char *esrLauncherPath;         // Custom DVD Player path
   ShutdownType dev9ShutdownType; // DEV9 Shutdown type override
 } launcherOptions;
 

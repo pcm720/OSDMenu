@@ -2,15 +2,16 @@
 #include "common.h"
 #include "defaults.h"
 #include "dprintf.h"
+#include "dvdvideo.h"
 #include "game_id.h"
 #include "handlers.h"
 #include "history.h"
 #include "init.h"
-#include "libcdvd-common.h"
 #include "loader.h"
 #include <ctype.h>
 #include <fcntl.h>
 #include <kernel.h>
+#include <libcdvd-common.h>
 #include <libcdvd.h>
 #include <osd_config.h>
 #include <ps2sdkapi.h>
@@ -160,8 +161,16 @@ int startCDROM(int displayGameID, int skipPS2LOGO, int ps1drvFlags, int useDKWDR
     }
   }
 
-  // Make sure the disc is a valid PS1/PS2 disc
+  // Start the DVD Player for DVD Video discs
   discType = sceCdGetDiskType();
+  if (discType == SCECdDVDV) {
+    sceCdInit(SCECdEXIT);
+    if (settings.deviceHint == Device_APA)
+      deinitPFS();
+    return startDVDVideo(1);
+  }
+
+  // Make sure the disc is a valid PS1/PS2 disc
   if (!(discType >= SCECdPSCD && discType <= SCECdPS2DVD)) {
     msg("CDROM ERROR: Unsupported disc type\n");
     sceCdInit(SCECdEXIT);

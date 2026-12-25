@@ -4,6 +4,7 @@ A fully-featured ELF launcher that handles launching ELFs and CD/DVD discs.
 Supports passing arbitrary arguments to an ELF and can also be used standalone as a forwarder.
 
 Supported paths are:
+
 - `mmce?:` — MMCE devices. Can be `mmce0`, `mmce1` or `mmce?`
 - `mc?:` — Memory Cards. Can be `mc0`, `mc1` or `mc?`
 - `mass?:` and `usb?:` — USB devices (supported via BDM)
@@ -16,6 +17,7 @@ Supported paths are:
 - `rom?:` — ROM binaries (`rom1:` and `rom2:` require ADDDRV and ADDROM2 modules in `rom0:`)
 - `xfrom:` — XFROM (PSX)
 - `cdrom` — CD/DVD discs
+- `dvd` — DVD Video or ESR disc
 - `osdm` — special path for OSDMenu patcher
 
 Device support can be enabled and disabled by changing build-time configuration options (see [Makefile](Makefile))  
@@ -26,7 +28,7 @@ Supports [OSDMenu-specific SYSTEM.CNF extensions](../mbr/README.md#systemcnf-ext
 The launcher supports the following global arguments:
 
 - `-gsm=<options>` — runs the target ELF via the [embedded Neutrino GSM](../utils/egsm/).  
-  See [this README](../utils/loader/README.md#egsm) for more information on the argument format.   
+  See [this README](../utils/loader/README.md#egsm) for more information on the argument format.  
   Must always be the last argument. Does not apply to `rom?:` paths.
 - `-appid` — enables visual Game ID for applications. The ID is generated from the ELF name (up to 11 characters).
 - `-patinfo` — when handling PATINFO paths, will ignore the `BOOT2`/`path` line from SYSTEM.CNF and use the first argument as target ELF path.
@@ -34,7 +36,7 @@ The launcher supports the following global arguments:
 - `-skip_argv0` — if set to `1`, the target ELF will only receive argv built from `arg` lines
 - `-dev9=` — will pass DEV9 shutdown flags to the loader. Supported values are:
   - `NICHDD` — will keep both the network adapter and HDD on
-  - `NIC` — will keep only the network adapter on 
+  - `NIC` — will keep only the network adapter on
 
 ## Handlers
 
@@ -45,7 +47,9 @@ Reads PS2 IP address from `mc?:/SYS-CONF/IPCONFIG.DAT`
 ### `cdrom` handler
 
 Waits for the disc to be detected and launches it.
+DVD Video discs are passed to the `dvd` handler.
 Supports the following arguments:
+
 - `-nologo` — launches the game executable directly, bypassing `rom0:PS2LOGO`
 - `-nogameid` — disables visual game ID
 - `-dkwdrv` — when PS1 disc is detected, launches DKWDRV from `mc?:/BOOT/DKWDRV.ELF` instead of `rom0:PS1DRV`
@@ -58,14 +62,27 @@ For PS1 CDs with generic executable name (e.g. `PSX.EXE`), attempts to guess the
 stored in the Primary Volume Descriptor, based on the table from [TonyHax International](https://github.com/alex-free/tonyhax/blob/master/loader/gameid-psx-exe.c).
 
 For PS2 CDs/DVDs, the `cdrom` handler will look for the embedded Neutrino GSM setting in
+
 - `mc?:/SYS-CONF/OSDGSM.CNF`
-- `hdd0:__sysconf/osdmenu/OSDGSM.CNF` (only when running from HDD)  
-- `xfrom:/osdmenu/OSDGSM.CNF` (only when running from XFROM)  
+- `hdd0:__sysconf/osdmenu/OSDGSM.CNF` (only when running from HDD)
+- `xfrom:/osdmenu/OSDGSM.CNF` (only when running from XFROM)
 
 See [this](#osdgsmcnf) for more details.
 
+### `dvd` handler
+
+Starts the DVD Player or an ESR launcher.  
+Supports the following arguments:
+
+- `-dvdplayer=<path to DVD Player>` — custom DVD Player ELF path
+- `-esr=<path to an ESR launcher>` — custom ESR launcher path
+
+Both ELF and KELF DVD Player executables are supported.  
+With no custom path, the launcher checks the region-specific update directory on `mc0`, then `mc1`, then starts the built-in ROM player from the console's BIOS. Note that the official DVD Player only supports launching from memory cards.
+
 ### `osdm` handler
-When the launcher receives `osdm:d0:<idx>`, `osdm:d1:<idx>`, `osdm:d2:<idx>`, or `osdm:d9:<idx>`  path as `argv[0]`, it reads `OSDMENU.CNF` from the respective memory card, XFROM (`osdm:d2`) or the hard drive (`osdm:d9`),
+
+When the launcher receives `osdm:d0:<idx>`, `osdm:d1:<idx>`, `osdm:d2:<idx>`, or `osdm:d9:<idx>` path as `argv[0]`, it reads `OSDMENU.CNF` from the respective memory card, XFROM (`osdm:d2`) or the hard drive (`osdm:d9`),
 searches for `path?_OSDSYS_ITEM_<idx>` and `arg_OSDSYS_ITEM_<idx>` entries and attempts to launch the ELF.
 
 Additionally, the launcher supports parsing the configuration from an arbitrary address when receiving `osdm:a<address>:<CNF file size>:<idx>` as `argv[0]`.
@@ -73,17 +90,20 @@ Additionally, the launcher supports parsing the configuration from an arbitrary 
 Respects `cdrom_skip_ps2logo`, `cdrom_disable_gameid` and `cdrom_use_dkwdrv` for `cdrom` paths, but only if there are no custom arguments for this entry (`arg_OSDSYS_ITEM`).
 
 ### Config handler
+
 When the launcher receives a path that ends with `.CNF`, `.cnf`, `.CFG` or `.cfg`,
 it will run the [quickboot handler](#quickboot-handler) using this file.
 
 Config file can be located at any device as long as the device mountpoint is one of the listed above.
 
 ### Quickboot handler
+
 When the launcher is started without any arguments, it tries to open `<ELF file name>.CNF`
 file at the current working directory
 and attempts to launch every path in order.
 
 Quickboot file syntax example:
+
 ```ini
 boot=boot.elf
 path=mmce?:/apps/wle.elf

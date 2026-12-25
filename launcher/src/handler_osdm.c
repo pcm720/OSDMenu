@@ -2,6 +2,7 @@
 #include "common.h"
 #include "defaults.h"
 #include "dprintf.h"
+#include "dvdvideo.h"
 #include "handlers.h"
 #include <ctype.h>
 #include <init.h>
@@ -130,6 +131,54 @@ int handleOSDM(int argc, char *argv[]) {
     } while (isspace((int)*valuePtr));
     valuePtr[strcspn(valuePtr, "\r\n")] = '\0';
 
+    if (!strncmp(lineBuffer, "cdrom_skip_ps2logo", 18)) {
+      skipPS2LOGO = atoi(valuePtr);
+      continue;
+    }
+    if (!strncmp(lineBuffer, "cdrom_disable_gameid", 20)) {
+      if (atoi(valuePtr))
+        displayGameID = 0;
+      continue;
+    }
+    if (!strncmp(lineBuffer, "cdrom_use_dkwdrv", 16)) {
+      useDKWDRV = atoi(valuePtr);
+      continue;
+    }
+    if (!(target == 9) && !strncmp(lineBuffer, "path_DKWDRV_ELF", 15)) {
+      if (valuePtr[0] != '\0')
+        settings.dkwdrvPath = strdup(valuePtr);
+      continue;
+    }
+    if (!strncmp(lineBuffer, "path_DVDPLAYER_ELF", 18)) {
+      if (valuePtr[0] != '\0')
+        settings.dvdPlayerPath = strdup(valuePtr);
+      continue;
+    }
+    if (!strncmp(lineBuffer, "path_ESR_ELF", 12)) {
+      if (valuePtr[0] != '\0')
+        settings.esrLauncherPath = strdup(valuePtr);
+      continue;
+    }
+    if (!strncmp(lineBuffer, "ps1drv_enable_fast", 18)) {
+      if (atoi(valuePtr))
+        ps1drvFlags |= CDROM_PS1_FAST;
+      continue;
+    }
+    if (!strncmp(lineBuffer, "ps1drv_enable_smooth", 20)) {
+      if (atoi(valuePtr))
+        ps1drvFlags |= CDROM_PS1_SMOOTH;
+      continue;
+    }
+    if (!strncmp(lineBuffer, "ps1drv_use_ps1vn", 16)) {
+      if (atoi(valuePtr))
+        ps1drvFlags |= CDROM_PS1_VN;
+      continue;
+    }
+    if (!strncmp(lineBuffer, "app_gameid", 10)) {
+      if (atoi(valuePtr))
+        settings.flags |= FLAG_APP_GAMEID;
+      continue;
+    }
     if (!strncmp(lineBuffer, "path", 4)) {
       // Get the pointer to path?_OSDSYS_ITEM_
       idxPtr = strrchr(lineBuffer, '_');
@@ -159,43 +208,6 @@ int handleOSDM(int argc, char *argv[]) {
       }
       continue;
     }
-    if (!strncmp(lineBuffer, "cdrom_skip_ps2logo", 18)) {
-      skipPS2LOGO = atoi(valuePtr);
-      continue;
-    }
-    if (!strncmp(lineBuffer, "cdrom_disable_gameid", 20)) {
-      if (atoi(valuePtr))
-        displayGameID = 0;
-      continue;
-    }
-    if (!strncmp(lineBuffer, "cdrom_use_dkwdrv", 16)) {
-      useDKWDRV = atoi(valuePtr);
-      continue;
-    }
-    if (!(target == 9) && !strncmp(lineBuffer, "path_DKWDRV_ELF", 15)) {
-      settings.dkwdrvPath = strdup(valuePtr);
-      continue;
-    }
-    if (!strncmp(lineBuffer, "ps1drv_enable_fast", 18)) {
-      if (atoi(valuePtr))
-        ps1drvFlags |= CDROM_PS1_FAST;
-      continue;
-    }
-    if (!strncmp(lineBuffer, "ps1drv_enable_smooth", 20)) {
-      if (atoi(valuePtr))
-        ps1drvFlags |= CDROM_PS1_SMOOTH;
-      continue;
-    }
-    if (!strncmp(lineBuffer, "ps1drv_use_ps1vn", 16)) {
-      if (atoi(valuePtr))
-        ps1drvFlags |= CDROM_PS1_VN;
-      continue;
-    }
-    if (!strncmp(lineBuffer, "app_gameid", 10)) {
-      if (atoi(valuePtr))
-        settings.flags |= FLAG_APP_GAMEID;
-      continue;
-    }
   }
   fclose(file);
 
@@ -208,6 +220,10 @@ int handleOSDM(int argc, char *argv[]) {
     freeLinkedStr(targetArgs);
     if (settings.dkwdrvPath)
       free(settings.dkwdrvPath);
+    if (settings.dvdPlayerPath)
+      free(settings.dvdPlayerPath);
+    if (settings.esrLauncherPath)
+      free(settings.esrLauncherPath);
     return -EINVAL;
   }
 
@@ -217,6 +233,10 @@ int handleOSDM(int argc, char *argv[]) {
     freeLinkedStr(targetArgs);
     if (settings.dkwdrvPath)
       free(settings.dkwdrvPath);
+    if (settings.dvdPlayerPath)
+      free(settings.dvdPlayerPath);
+    if (settings.esrLauncherPath)
+      free(settings.esrLauncherPath);
 
     ExecOSD(0, NULL);
   }
@@ -227,6 +247,10 @@ int handleOSDM(int argc, char *argv[]) {
     freeLinkedStr(targetArgs);
     if (settings.dkwdrvPath)
       free(settings.dkwdrvPath);
+    if (settings.dvdPlayerPath)
+      free(settings.dvdPlayerPath);
+    if (settings.esrLauncherPath)
+      free(settings.esrLauncherPath);
     shutdownPS2();
   }
 
@@ -275,8 +299,10 @@ int handleOSDM(int argc, char *argv[]) {
     return startCDROM(displayGameID, skipPS2LOGO, ps1drvFlags, 1, 1);
   }
 
-  if (settings.dkwdrvPath)
+  if (settings.dkwdrvPath) {
     free(settings.dkwdrvPath);
+    settings.dkwdrvPath = NULL;
+  }
 
   // Try every path
   tlstr = targetPaths;

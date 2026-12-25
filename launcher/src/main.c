@@ -17,13 +17,10 @@ launcherOptions settings;
 
 int main(int argc, char *argv[]) {
   // Initialize settings
-  settings.flags = 0;
-  settings.deviceHint = Device_MemoryCard;
-  settings.mcHint = 0;
-  settings.gsmArgument = NULL;
-  settings.titleID = NULL;
-  settings.dkwdrvPath = NULL;
-  settings.dev9ShutdownType = ShutdownType_All;
+  settings = (launcherOptions){
+      .deviceHint = Device_MemoryCard,
+      .dev9ShutdownType = ShutdownType_All,
+  };
 
   // Try to guess the device type using argv[0]
   if (!strncmp(argv[0], "mc1", 3))
@@ -41,8 +38,12 @@ int main(int argc, char *argv[]) {
     settings.flags |= FLAG_BOOT_OSD;
     fail("Failed to launch %s: %d", argv[0], handleOSDM(argc, argv));
   }
+#endif
+#ifdef CDROM
   if (!strncmp("cdrom", argv[0], 5))
     fail("Failed to launch %s: %d", argv[0], handleCDROM(argc, argv));
+  if (!strcmp("dvd", argv[0]))
+    fail("Failed to launch %s: %d", argv[0], handleDVDVideo(argc, argv));
 #endif
 
   if ((argc < 2) || (argv[1][0] == '\0')) { // argv[1] can be empty when launched from OPL
