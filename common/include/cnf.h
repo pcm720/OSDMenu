@@ -48,6 +48,11 @@ ExecType parseSystemCNF(FILE *cnfFile, SystemCNFOptions *opts, int generateTitle
 // Parses the SYSTEM.CNF file on CD/DVD into SystemCNFOptions
 int parseDiscCNF(SystemCNFOptions *opts);
 
+// Looks up eGSM config for the title ID.
+// Falls back to default value if it's present in the config file.
+// The caller should free the result and close the file.
+char *parseEGSMConfig(FILE *file, const char *titleID);
+
 // Attempts to generate a title ID from path
 char *generateTitleID(char *path);
 

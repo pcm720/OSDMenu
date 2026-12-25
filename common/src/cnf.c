@@ -191,6 +191,37 @@ int parseDiscCNF(SystemCNFOptions *opts) {
   return type;
 }
 
+char *parseEGSMConfig(FILE *file, const char *titleID) {
+  char *defaultArg = NULL;
+  char lineBuffer[30];
+  while (fgets(lineBuffer, sizeof(lineBuffer), file)) {
+    char *value = strchr(lineBuffer, '=');
+    if (!value)
+      continue;
+    *value++ = '\0';
+
+    while (isspace((unsigned char)*value))
+      value++;
+    value[strcspn(value, "\r\n")] = '\0';
+
+    if (!strncmp(lineBuffer, titleID, 11)) {
+      DPRINTF("eGSM will use the title-specific config\n");
+      char *titleArg = strdup(value);
+      if (!titleArg)
+        break;
+      free(defaultArg);
+      return titleArg;
+    }
+
+    if (!strncmp(lineBuffer, "default", 7)) {
+      free(defaultArg);
+      defaultArg = strdup(value);
+    }
+  }
+
+  return defaultArg;
+}
+
 // Attempts to guess PS1 title ID from volume creation date stored in PVD
 const char *getPS1GenericTitleID() {
   char sectorData[2048] = {0};

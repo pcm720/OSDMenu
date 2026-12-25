@@ -287,42 +287,8 @@ char *getOSDGSMArgument(const char *titleID) {
     }
   }
 
-  char *defaultArg = NULL;
-  char *titleArg = NULL;
-  char lineBuffer[30] = {0};
-  char *valuePtr = NULL;
-  while (fgets(lineBuffer, sizeof(lineBuffer), gsmConf)) { // fgets returns NULL if EOF or an error occurs
-    // Find the start of the value
-    valuePtr = strchr(lineBuffer, '=');
-    if (!valuePtr)
-      continue;
-    *valuePtr = '\0';
-
-    // Trim whitespace and terminate the value
-    do {
-      valuePtr++;
-    } while (isspace((int)*valuePtr));
-    valuePtr[strcspn(valuePtr, "\r\n")] = '\0';
-
-    if (!strncmp(lineBuffer, titleID, 11)) {
-      DPRINTF("eGSM will use the title-specific config\n");
-      titleArg = strdup(valuePtr);
-      break;
-    }
-
-    if (!strncmp(lineBuffer, "default", 7))
-      defaultArg = strdup(valuePtr);
-  }
-
+  char *argument = parseEGSMConfig(gsmConf, titleID);
   fclose(gsmConf);
   umountPFS();
-
-  if (titleArg) {
-    // If there's a title-specific argument free the defaultArg and set the defaultArg to titleArg
-    if (defaultArg)
-      free(defaultArg);
-
-    defaultArg = titleArg;
-  }
-  return defaultArg;
+  return argument;
 }
