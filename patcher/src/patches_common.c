@@ -70,7 +70,8 @@ void patchExecuteOSDSYS(void *epc, void *gp, int argc, char *argv[]) {
   }
 
   // Apply browser application launch patch
-  patchBrowserApplicationLaunch((uint8_t *)epc, 0);
+  if (settings.patcherFlags & FLAG_BROWSER_LAUNCHER)
+    patchBrowserApplicationLaunch((uint8_t *)epc, 0);
 
   // Apply version menu patch
   patchVersionInfo((uint8_t *)epc);
@@ -309,7 +310,8 @@ void applyProtokernelPatches() {
   }
 
   // Apply browser application launch patch
-  patchBrowserApplicationLaunch((uint8_t *)protoEPC, 1);
+  if (settings.patcherFlags & FLAG_BROWSER_LAUNCHER)
+    patchBrowserApplicationLaunch((uint8_t *)protoEPC, 1);
 
   // Apply version menu patch
   patchVersionInfoProtokernel((uint8_t *)protoEPC);

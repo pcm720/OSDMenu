@@ -30,6 +30,7 @@ typedef enum {
   FLAG_APP_GAMEID = (1 << 8),     // Used to show OSDMenu game ID on the splash screen
   FLAG_CUSTOM_MENU = (1 << 9),    // Apply menu patches
   FLAG_PSX = (1 << 10),           // Used to selectively apply patches on PSX
+  FLAG_BROWSER_LAUNCHER = (1 << 11), // Apply patches for launching applications from the Browser
 } PatcherFlags;
 
 typedef enum {

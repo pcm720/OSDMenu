@@ -276,6 +276,13 @@ int loadConfig(void) {
       else if (!strcmp(value, "browser"))
         settings.boot = OSD_BOOT_BROWSER;
     }
+    if (!strcmp(name, "OSDSYS_browser_launcher")) {
+      if (atoi(value))
+        settings.patcherFlags |= FLAG_BROWSER_LAUNCHER;
+      else
+        settings.patcherFlags &= ~FLAG_BROWSER_LAUNCHER;
+      continue;
+    }
     if (!strcmp(name, "OSDSYS_custom_menu")) {
       if (atoi(value))
         settings.patcherFlags |= FLAG_CUSTOM_MENU;
@@ -366,7 +373,7 @@ void initVariables() {
 
 // Loads defaults
 void initConfig(void) {
-  settings.patcherFlags = FLAG_CUSTOM_MENU | FLAG_SCROLL_MENU | FLAG_SKIP_DISC;
+  settings.patcherFlags = FLAG_CUSTOM_MENU | FLAG_SCROLL_MENU | FLAG_SKIP_DISC | FLAG_BROWSER_LAUNCHER;
   settings.videoMode = 0;
   settings.region = OSD_REGION_DEFAULT;
   settings.boot = OSD_BOOT_DEFAULT;
