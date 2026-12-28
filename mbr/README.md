@@ -3,6 +3,8 @@
 A custom `__mbr` payload designed for HOSDMenu, HDD-OSD and PSBBN.  
 Supports running arbitrary paths from the HDD, memory cards and XFROM (only on PSX).
 
+Checks HDD partitions and runs automatic repair with the embedded fsck module when required.
+
 ## Installation
 
 ### HDD

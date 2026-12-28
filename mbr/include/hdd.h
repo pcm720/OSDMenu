@@ -6,14 +6,9 @@
 // Puts HDD in idle mode and powers off the dev9 device
 void shutdownDEV9();
 
-// Runs HDD checks and returns:
-// - `-1` on error
-// - `0` on success
-// - `1` if any of the PFS partitions need checking
-int isFsckRequired();
-
-// Finds and launches the fsck utility
-void runFsck();
+// Checks the HDD for errors and attempts to repair it.
+// Returns a boot error message on failure.
+char *runFsck(void);
 
 // Mounts the partition specified in path
 int mountPFS(char *path);

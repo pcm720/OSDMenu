@@ -1,23 +1,21 @@
+#include "hdd.h"
 #include "common.h"
-#include "loader.h"
+#include "dprintf.h"
+#include "init.h"
 #include <errno.h>
 #include <hdd-ioctl.h>
+#include <loadfile.h>
 #include <ps2sdkapi.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
+#include "fsck-ioctl.h"
 #define NEWLIB_PORT_AWARE
 #include <fileXio_rpc.h>
 #include <fileio.h>
 
-char *fsckPaths[] = {
-    "hdd0:__system:pfs:/fsck100/fsck.elf",
-    "hdd0:__system:pfs:/fsck100/FSCK_A.XLF",
-    "hdd0:__system:pfs:/fsck/fsck.elf",
-    "hdd0:__system:pfs:/fsck/FSCK_A.XLF",
-};
-
-int mountPFS(char *path);
-int umountPFS();
+extern unsigned char fsck_irx[] __attribute__((aligned(16)));
+extern unsigned int size_fsck_irx;
 
 // Puts HDD in idle mode and powers off the dev9 device
 void shutdownDEV9() {
@@ -31,59 +29,77 @@ void shutdownDEV9() {
   fileXioDevctl("dev9x:", DDIOC_OFF, NULL, 0, NULL, 0);
 }
 
-// Runs HDD checks and returns:
-// - `-1` on error
-// - `0` on success
-// - `1` if any of the PFS partitions need checking
-int isFsckRequired() {
+static int checkHDD(char partitionName[APA_IDMAX]) {
   int ret = fileXioDevctl("hdd0:", HDIOC_STATUS, NULL, 0, NULL, 0);
   if (ret != 0) {
-    printf("HDIOC_STATUS failed\n");
+    DPRINTF("HDIOC_STATUS failed\n");
     return -1;
   }
 
   if ((ret = fileXioDevctl("hdd0:", HDIOC_SMARTSTAT, NULL, 0, NULL, 0)) != 0) {
-    printf("HDIOC_SMARTSTAT failed\n");
+    DPRINTF("HDIOC_SMARTSTAT failed\n");
     return -1;
   }
 
   if ((ret = fileXioDevctl("hdd0:", HDIOC_GETSECTORERROR, NULL, 0, NULL, 0)) != 0) {
-    printf("HDIOC_GETSECTORERROR failed\n");
+    DPRINTF("HDIOC_GETSECTORERROR failed\n");
     return -1;
   }
 
-  char partitionName[64] = "";
-  if ((ret = fileXioDevctl("hdd0:", HDIOC_GETERRORPARTNAME, NULL, 0, &partitionName, sizeof(partitionName))) == 0) {
-    return 0;
-  }
-
-  printf("Filesystem needs checking: %s has errors\n", partitionName);
-  return 1;
+  return fileXioDevctl("hdd0:", HDIOC_GETERRORPARTNAME, NULL, 0, partitionName, APA_IDMAX);
 }
 
-// Finds and launches the fsck utility
-void runFsck() {
-  char *elfPath = NULL;
-  char *arg[1] = {NULL};
-  for (int i = 0; i < (sizeof(fsckPaths) / sizeof(char *)); i++) {
-    mountPFS(fsckPaths[i]);
-    elfPath = (strstr(fsckPaths[i], ":pfs")) + 1;
-    if (checkFile(elfPath) >= 0) {
-      arg[0] = fsckPaths[i];
-      break;
-    }
+char *runFsck(void) {
+  char partitionName[APA_IDMAX] = {0};
+  int res = checkHDD(partitionName);
+  if (res == 0)
+    return NULL;
+  if (res != 1)
+    return "Failed to check the hard drive for errors";
 
-    umountPFS();
+  msg("Filesystem needs checking: partition %s has errors\n", partitionName);
+
+  char path[sizeof("fsck:hdd0:") + APA_IDMAX];
+  snprintf(path, sizeof(path), "fsck:hdd0:%s", partitionName);
+  iox_stat_t stat;
+  if (fileXioGetStat(path + sizeof("fsck:") - 1, &stat) != 0 || stat.mode != APA_TYPE_PFS || (stat.attr & APA_FLAG_SUB)) {
+    msg("Skipping repair: could not verify a main PFS volume\n");
+    sleep(3);
+    return NULL;
   }
-  if (!arg[0])
-    return;
 
-  umountPFS();
-  LoadOptions opts = {
-      .argc = 1,
-      .argv = arg,
-  };
-  loadELF(&opts);
+  int moduleResult;
+  res = SifExecModuleBuffer(fsck_irx, size_fsck_irx, 0, NULL, &moduleResult);
+  if (res < 0 || moduleResult != 0)
+    return "Failed to load the HDD repair module";
+
+  // Open the path and start the check
+  msg("Repairing the drive...\n");
+  int fd = fileXioOpen(path, FIO_O_RDWR, FSCK_MODE_AUTO | FSCK_MODE_WRITE);
+  res = fd;
+  if (fd >= 0) {
+    res = fileXioIoctl2(fd, FSCK_IOCTL2_CMD_START, NULL, 0, NULL, 0);
+    if (res == 0)
+      res = fileXioIoctl2(fd, FSCK_IOCTL2_CMD_WAIT, NULL, 0, NULL, 0);
+
+    // WAIT only completes once fsck is finished. Close reports the repair result.
+    int closeResult = fileXioClose(fd);
+    if (res == 0 && closeResult < 0)
+      res = closeResult;
+  }
+
+  if (initModules(Target_Default) != 0)
+    return "Failed to reinitialize the hard drive after repair";
+  if (res != 0) {
+    DPRINTF("fsck failed: %d\n", res);
+    return "Failed to complete HDD repair";
+  }
+
+  // Check if the flag was cleared
+  if (fileXioDevctl("hdd0:", HDIOC_GETERRORPARTNAME, NULL, 0, partitionName, APA_IDMAX) != 0)
+    return "HDD errors remain after repair";
+
+  return NULL;
 }
 
 // Mounts the partition specified in path

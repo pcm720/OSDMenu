@@ -45,32 +45,25 @@ int main(int argc, char *argv[]) {
     return res;
   }
 
-  if (argc > 1) {
-    if (!strcmp(argv[0], "rom0:MBRBOOT")) {
-      DPRINTF("Decrypting PSBBN MBR arguments\n");
-      argv = decryptMBRBOOTArgs(&argc, argv);
-    }
+  int skipFsck = 0;
+  if (argc > 1 && !strcmp(argv[0], "rom0:MBRBOOT")) {
+    DPRINTF("Decrypting PSBBN MBR arguments\n");
+    argv = decryptMBRBOOTArgs(&argc, argv);
+  }
 
-    // Check if filesystems need checking
-    if (strcmp(argv[1], "SkipFsck")) {
-      res = isFsckRequired();
-      if (res != 0) {
-        if (res < 0)
-          fatalMsg("Failed to launch the fsck utility to check the hard drive "
-                   "for errors");
-        else {
-          // Run fsck
-          runFsck();
-          // Fail to OSD
-          fatalMsg("Failed to launch the fsck utility to check the hard drive "
-                   "for errors");
-        }
-
-        // Fail to OSDSYS
-        shutdownDEV9();
-        char *args[] = {"BootError"};
-        ExecOSD(1, args);
-      }
+  // Check for SkipFsck
+  for (int i = 0; i < argc; i++) {
+    if (argv[i] && !strcmp(argv[i], "SkipFsck"))
+      skipFsck = 1;
+  }
+  if (!skipFsck) {
+    char *error = runFsck();
+    if (error) {
+      fatalMsg(error);
+      shutdownDEV9();
+      char *args[] = {"BootError"};
+      ExecOSD(1, args);
+      return -1;
     }
   }
 

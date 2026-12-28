@@ -77,6 +77,24 @@ foreach(irx ${IRX_FILES})
   list(APPEND IRX_SOURCES ${irx_source})
 endforeach()
 
+# Build and embed the fsck module
+set(FSCK_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/iop/fsck")
+set(FSCK_MODULE_IRX "${FSCK_SOURCE_DIR}/irx/fsck.irx")
+set(FSCK_IRX "${CMAKE_CURRENT_BINARY_DIR}/fsck.irx")
+file(GLOB_RECURSE FSCK_SOURCES CONFIGURE_DEPENDS
+    "${FSCK_SOURCE_DIR}/*.c" "${FSCK_SOURCE_DIR}/*.h" "${FSCK_SOURCE_DIR}/*.lst")
+add_custom_command(
+    OUTPUT "${FSCK_IRX}"
+    BYPRODUCTS "${FSCK_MODULE_IRX}"
+    COMMAND ${CMAKE_COMMAND} -E chdir "${FSCK_SOURCE_DIR}" ${CMAKE_MAKE_PROGRAM}
+    COMMAND ${CMAKE_COMMAND} -E copy "${FSCK_MODULE_IRX}" "${FSCK_IRX}"
+    DEPENDS "${FSCK_SOURCE_DIR}/Makefile" ${FSCK_SOURCES}
+    COMMENT "Building fsck.irx"
+    VERBATIM
+)
+irx_to_source("${FSCK_IRX}" fsck_source "fsck_irx" "")
+list(APPEND IRX_SOURCES ${fsck_source})
+
 # Embed the loader and PS1VN
 set(ELF_SOURCES)
 elf_to_source(loader loader_source "loader_elf" "")
@@ -97,6 +115,7 @@ add_executable(osdmbr ${EE_SOURCES} ${IRX_SOURCES} ${ELF_SOURCES} ${RES_SOURCES}
 
 target_include_directories(osdmbr PRIVATE
     ../common/include
+    iop/fsck/src
     include
 )
 
