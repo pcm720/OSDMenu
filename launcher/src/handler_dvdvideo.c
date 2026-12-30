@@ -62,19 +62,19 @@ int startDVDVideo(int skipInit) {
     return -EINVAL;
   }
 
-  DPRINTF("DVD: Checking for ESR\n");
-  if (checkESR()) {
-    sceCdInit(SCECdEXIT);
-    if (settings.esrLauncherPath && strcmp(settings.esrLauncherPath, "dvd") && strncmp(settings.esrLauncherPath, "cdrom", 5)) {
-      char *argv[] = {settings.esrLauncherPath};
+  char *esrPath = settings.esrLauncherPath;
+  if (esrPath && esrPath[0] && strcmp(esrPath, "dvd") && strncmp(esrPath, "cdrom", 5)) {
+    DPRINTF("DVD: Checking for ESR\n");
+    if (checkESR()) {
+      sceCdInit(SCECdEXIT);
+      char *argv[] = {esrPath};
       int res = launchPath(1, argv);
-      msg("ERROR: DVD: Failed to launch ESR at %s: %d\n", settings.esrLauncherPath, res);
-    } else
-      msg("ERROR: ESR launcher path not set\n");
-    return -EINVAL;
+      msg("ERROR: DVD: Failed to launch ESR at %s: %d\n", esrPath, res);
+      return -EINVAL;
+    }
   }
 
-  DPRINTF("DVD: Non-ESR disc, launching a DVD Player\n");
+  DPRINTF("DVD: Launching a DVD Player\n");
   if (settings.dvdPlayerPath && strcmp(settings.dvdPlayerPath, "dvd") && strncmp(settings.dvdPlayerPath, "cdrom", 5)) {
     DPRINTF("DVD: Using custom DVD Player path: %s\n", settings.dvdPlayerPath);
     char *argv[] = {settings.dvdPlayerPath};
