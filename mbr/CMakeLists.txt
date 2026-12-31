@@ -35,6 +35,9 @@ set(IRX_FILES
     ps2hdd-osd.irx
     ps2fs.irx
     secrsif.irx
+    dvrdrv.irx
+    dvrmisc.irx
+    rmmanx.irx
     sio2man.irx
     padman.irx
 )
@@ -54,6 +57,7 @@ set(EE_LIBS
     cdvd
     secr
     pad
+    rm
     gskit
     dmakit
     mc
@@ -140,6 +144,7 @@ link_newlib_nano(osdmbr
     fileXio
     secr
     pad
+    rm
     gskit
     dmakit
     mc

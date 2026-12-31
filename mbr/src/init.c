@@ -43,6 +43,19 @@ IRX_DEFINE(bdmfs_fatfs);
 IRX_DEFINE(ata_bd);
 IRX_DEFINE(ps2hdd_osd);
 IRX_DEFINE(ps2fs);
+IRX_DEFINE(dvrdrv);
+IRX_DEFINE(dvrmisc);
+IRX_DEFINE(rmmanx);
+
+int loadRemoteModules(void) {
+  int ret;
+  int iopret;
+
+  IRX_LOAD(dvrdrv, 0, NULL, 0)
+  IRX_LOAD(dvrmisc, 0, NULL, 0)
+  IRX_LOAD(rmmanx, 0, NULL, 0)
+  return 0;
+}
 
 // ps2hdd module arguments. Up to 4 descriptors, 20 buffers
 static char ps2hddArguments[] = "-o"
